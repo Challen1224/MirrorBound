@@ -6,6 +6,7 @@
 \usepackage{hyperref}
 
 \newtheorem{theorem}{Theorem}
+\newtheorem{corollary}{Corollary}
 \newtheorem{definition}{Definition}
 \newtheorem{remark}{Remark}
 
@@ -17,7 +18,7 @@
 \maketitle
 
 \begin{abstract}
-Distinguishing genuine recursive self-modeling from ordinary adaptive control remains a central open problem in artificial intelligence and machine consciousness research. In standard exogenous environments, attaching a ``self-monitor'' to an adaptive controller frequently collapses mathematically into an equivalent optimization algorithm. We introduce \textbf{MirrorBound}, a minimal analytical and empirical framework that establishes a strict three-tier separation across \emph{Level~0} (myopic exogenous control), \emph{Level~1} (certainty-equivalent Adaptive LQR), and \emph{Level~2} (policy-reflexive self-modeling). When an agent's own control gain $k_t$ couples back into its internal state-transition dynamics via $b(k_t) = b_0 + \alpha k_t$, we prove that the Level-1 Best-Response operator $T(k) = \mathrm{DARE}(\rho, b(k))$ loses fixed-point stability whenever $|T'(k_{\mathrm{eq}})| > 1$, trapping Adaptive LQR in a destructive cobweb limit cycle. Across 50-seed evaluations, MirrorBound demonstrates a $134{,}623\times$ regret separation between Level~0 and Level~1, a $371{,}022\times$ separation between Level~1 and Level~2, and a $1{,}020\times$ separation against a model-free policy optimizer (SPSA) under mid-run regime shifts. Finally, a phase-transition sweep over $\alpha \in [0, -2.0]$ reveals two distinct failure modes for Level~1 control: \emph{subcritical basin collapse} prior to bifurcation ($\alpha = -0.4$, $|T'(k_{\mathrm{eq}})| = 0.324$) and \emph{supercritical fixed-point bifurcation} ($\alpha \le -0.8$, $|T'(k_{\mathrm{eq}})| > 1$), while Level~2 maintains flat, bounded regret across the entire spectrum.
+Distinguishing genuine recursive self-modeling from ordinary adaptive control remains a central open problem in artificial intelligence and machine consciousness research. In standard exogenous environments, attaching a ``self-monitor'' to an adaptive controller frequently collapses mathematically into an equivalent optimization algorithm. We introduce \textbf{MirrorBound}, a minimal analytical and empirical framework that establishes a strict three-tier separation across \emph{Level~0} (myopic exogenous control), \emph{Level~1} (certainty-equivalent Adaptive LQR), and \emph{Level~2} (policy-reflexive self-modeling). When an agent's own control gain $k_t$ couples back into its internal state-transition dynamics via $b(k_t) = b_0 + \alpha k_t$, we prove that the Level-1 Best-Response operator $T(k) = \mathrm{DARE}(\rho, b(k))$ loses fixed-point stability whenever $|T'(k_{\mathrm{eq}})| > 1$, trapping Adaptive LQR in a destructive cobweb limit cycle. We further prove that relaxed/damped Level-1 updates $T_\gamma(k) = (1-\gamma)k + \gamma T(k)$ only delay bifurcation up to $\gamma_{\mathrm{crit}}(\alpha) = 2/(1 + |T'(k_{\mathrm{eq}})|)$ while preserving the performative optimality gap $J(k_{\mathrm{eq}}) > J(k^*)$. Empirically, we separate two failure mechanisms for Level~1: \emph{subcritical coupled RLS--control escape} (even while the deterministic map $T$ remains globally attracting) and \emph{supercritical fixed-point bifurcation} ($|T'(k_{\mathrm{eq}})| > 1$). Across equal-information strong baselines (damped LQR, trust-region gain clipping, fast-forgetting RLS) and a $3\times 2$ matched-exploration ablation, Level~2 maintains $0\%$ collapse and low regret even with all extra exploration removed, confirming that the advantage is structural to modeling $\partial b/\partial k$.
 \end{abstract}
 
 \section{Introduction}
@@ -25,11 +26,12 @@ Evaluating whether an artificial agent possesses a causally active self-model is
 
 To break this equivalence, we ask a narrower, mathematically falsifiable question: \emph{under what minimal dynamical conditions does treating one's own policy as external to the environment fail catastrophically, making explicit self-referential modeling strictly necessary for stability?}
 
-We answer this with \textbf{MirrorBound}, a one-dimensional linear-quadratic internal-state system with \emph{policy-reflexive coupling}. Our contributions are threefold:
+We answer this with \textbf{MirrorBound}, a one-dimensional linear-quadratic internal-state system with \emph{policy-reflexive coupling}. Our contributions are fourfold:
 \begin{enumerate}
-    \item We formalize a three-tier self-modeling hierarchy (Levels~0, 1, and 2) and prove the \emph{Reflexive Cobweb Separation Theorem} characterizing when Level-1 Adaptive LQR diverges.
-    \item We demonstrate reproducible multi-order-of-magnitude regret separations against myopic adaptive control, Adaptive LQR, and model-free SPSA under non-stationary regime shifts.
-    \item We map the complete reflexive phase transition across $\alpha$, uncovering subcritical basin collapse before linear fixed-point bifurcation.
+    \item We formalize a three-tier self-modeling hierarchy (Levels~0, 1, and 2) and prove the \emph{Reflexive Cobweb Separation Theorem} together with an exact stability bound for damped Adaptive LQR (Corollary~\ref{cor:damped}).
+    \item We characterize the exact deterministic basin of $T(k)$ across $\alpha \in [0, -2.0]$, showing that subcritical failure is a coupled RLS--control escape rather than a coexisting period-2 attractor of the 1D map.
+    \item We evaluate stronger equal-information Level-1 baselines (damped LQR, trust-region clipping, fast-forgetting RLS), demonstrating that they delay—but cannot eliminate—supercritical collapse or the performative optimality gap.
+    \item We run a $3\times 2$ matched-exploration ablation isolating the benefit of modeling $\partial b/\partial k$ from persistent excitation and surprise-triggered probing.
 \end{enumerate}
 
 \section{Problem Formulation and Hierarchy}
@@ -66,7 +68,16 @@ Let $k_{\mathrm{eq}} = T(k_{\mathrm{eq}})$ be a fixed point of the Level-1 Best-
 \end{enumerate}
 \end{theorem}
 
-\noindent\textbf{Proof Sketch.} Linearizing the certainty-equivalent iteration $k_{t+1} = T(k_t)$ around $k_{\mathrm{eq}}$ yields $k_{t+1} - k_{\mathrm{eq}} \approx T'(k_{\mathrm{eq}})(k_t - k_{\mathrm{eq}})$. By the Hartman--Grobman theorem, $|T'(k_{\mathrm{eq}})| > 1$ implies exponential local divergence. For $\rho = 0.9, b_0 = -0.5, \alpha = -2.0$, numerical bisection gives $k_{\mathrm{eq}} = -0.1245$ with $|T'(k_{\mathrm{eq}})| = 5.0205 > 1$, causing $T$ to oscillate between $k \approx -0.2424$ and $k = 1.0000$ (closed-loop pole $3.40$), as illustrated in Figure~\ref{fig:cobweb}. Conversely, Level~2 evaluates the steady-state variance $\mathbb{E}[y_t^2] = \sigma^2 (1-k)^2 / (1 - (\rho - b(k)k)^2)$ directly and locates the globally stable optimum $k^* = -0.0630$ (pole $0.8764$). \hfill $\square$
+\noindent\textbf{Proof Sketch.} Linearizing $k_{t+1} = T(k_t)$ around $k_{\mathrm{eq}}$ yields $k_{t+1} - k_{\mathrm{eq}} \approx T'(k_{\mathrm{eq}})(k_t - k_{\mathrm{eq}})$. By the Hartman--Grobman theorem, $|T'(k_{\mathrm{eq}})| > 1$ implies exponential local divergence. For $\rho = 0.9, b_0 = -0.5, \alpha = -2.0$, bisection gives $k_{\mathrm{eq}} = -0.1245$ with $|T'(k_{\mathrm{eq}})| = 5.0205 > 1$, causing $T$ to oscillate between $k \approx -0.2424$ and $k = 1.0000$ (closed-loop pole $3.40$), as illustrated in Figure~\ref{fig:cobweb}. Conversely, Level~2 evaluates $\mathbb{E}[y_t^2] = \sigma^2 (1-k)^2 / (1 - (\rho - b(k)k)^2)$ directly and locates the globally stable optimum $k^* = -0.0630$ (pole $0.8764$). \hfill $\square$
+
+\begin{corollary}[Damped-LQR Stability Limit and Optimality Gap]
+\label{cor:damped}
+Consider the relaxed Level-1 update $k_{t+1} = T_\gamma(k_t) := (1-\gamma)k_t + \gamma T(k_t)$ for $\gamma \in (0,1]$. Then $T_\gamma$ shares the exact same fixed point $k_{\mathrm{eq}} \neq k^*$ as $T$, and when $T'(k_{\mathrm{eq}}) < 0$, $k_{\mathrm{eq}}$ is locally asymptotically stable under $T_\gamma$ if and only if
+\begin{equation}
+    \gamma < \gamma_{\mathrm{crit}}(\alpha) := \frac{2}{1 + |T'(k_{\mathrm{eq}})|}.
+\end{equation}
+Consequently, damping cannot eliminate the performative optimality gap $J(k_{\mathrm{eq}}) > J(k^*)$, and for any fixed $\gamma > 0$, sufficiently strong reflexivity ($|T'(k_{\mathrm{eq}})| > 2/\gamma - 1$) still induces supercritical bifurcation.
+\end{corollary}
 
 \begin{figure}[ht]
 \centering
@@ -76,15 +87,10 @@ Let $k_{\mathrm{eq}} = T(k_{\mathrm{eq}})$ be a fixed point of the Level-1 Best-
 \end{figure}
 
 \section{Experimental Results}
-All experiments were executed in pure Python~3 with $\sigma = 0.1$, $s_0 = 1.0$, and $a_{\max} = 10.0$.
+All experiments were executed in pure Python~3 with $\rho = 0.9$, $b_0 = -0.5$, $\sigma = 0.1$, $s_0 = 1.0$, and $a_{\max} = 10.0$.
 
 \subsection{Core Separation Benchmarks (Runs 02--04)}
-Table~\ref{tab:core} summarizes the three core separation benchmarks:
-\begin{itemize}
-    \item \textbf{Run 02 (Action Coupling, $\alpha=0, b=-1.5$, 200 steps, 50 seeds):} Level~0 slams into the saturation ceiling $s_\infty = -b a_{\max}/(1-\rho) = 150.0$, while Level~1 stabilizes cleanly.
-    \item \textbf{Run 03 (Policy Reflexivity, $b_0=-0.5, \alpha=-2.0$, 300 steps, 50 seeds):} Level~1 enters the cobweb limit cycle, while Level~2 identifies $(\hat{\rho}=0.903, \hat{b}_0=-0.623, \hat{\alpha}=-2.298)$ and remains stable.
-    \item \textbf{Run 04 (Regime Shift, 400 steps, 50 seeds):} At $t=200$, $(b_0, \alpha)$ shifts from $(-0.5, -2.0)$ to $(+0.6, +2.0)$. As shown in Figure~\ref{fig:regime}, a two-point model-free SPSA optimizer struggles to re-explore safely, whereas Level~2 triggers brief surprise-driven probing and jumps to the new fixed point.
-\end{itemize}
+Table~\ref{tab:core} summarizes the baseline 50-seed separation benchmarks: Level~0 saturates under action coupling ($\alpha=0, b=-1.5$), Level~1 enters the cobweb limit cycle under policy reflexivity ($b_0=-0.5, \alpha=-2.0$), and model-free SPSA struggles under a mid-run regime shift at $t=200$ from $(-0.5, -2.0)$ to $(+0.6, +2.0)$ (Figure~\ref{fig:regime}).
 
 \begin{table}[ht]
 \centering
@@ -104,41 +110,57 @@ MirrorBound-04 & Model-Free SPSA (Shift) & $44{,}128.03$ & $\mathbf{43.28}$ & $\
 \begin{figure}[ht]
 \centering
 \includegraphics[width=0.82\linewidth]{fig3_regime_shift.pdf}
-\caption{Mean cumulative regret across a mid-run reflexive regime shift at $t = 200$ (MirrorBound-04). Model-free SPSA accumulates orders of magnitude more regret while re-exploring, whereas Level~2 detects prediction surprise, probes briefly, and locks onto the new reflexive optimum.}
+\caption{Mean cumulative regret across a mid-run reflexive regime shift at $t = 200$ (MirrorBound-04). Model-free SPSA accumulates orders of magnitude more regret while re-exploring, whereas Level~2 locks onto the new reflexive optimum.}
 \label{fig:regime}
 \end{figure}
 
-\subsection{Reflexive Phase-Transition Sweep (Run 05)}
-To verify the boundary of Theorem~1, we swept $\alpha \in [0.0, -2.0]$ across 20 seeds (300 steps, $\rho=0.9, b_0=-0.5$). As shown in Table~\ref{tab:sweep} and Figure~\ref{fig:phase}, Level~1 and Level~2 are statistically equivalent when reflexivity is weak ($\alpha \in \{0.0, -0.2\}$). At $\alpha = -0.4$, however, Level~1 suffers \emph{subcritical basin collapse}: although $|T'(k_{\mathrm{eq}})| = 0.324 < 1$, online RLS transients escape the shrinking basin of attraction into the cobweb cycle. At $\alpha \le -0.8$, the fixed point bifurcates ($|T'(k_{\mathrm{eq}})| > 1$), driving Level-1 regret to $9.38\times 10^6$ while Level~2 remains flat ($19.27$--$29.75$).
+\subsection{Exact Instability Boundaries: Deterministic Basin vs.\ RLS Escape}
+Sweeping $k_0 \in [-2.0, 2.0]$ under the deterministic map $k_{t+1} = T(k_t)$ across $\alpha \in [0.0, -2.0]$ proves that $T(k)$ has \emph{no} subcritical period-2 cycle: for all $\alpha \in [0.0, -0.7]$ where $|T'(k_{\mathrm{eq}})| < 1$, $100\%$ of initial gains converge to $k_{\mathrm{eq}}$. Subcritical collapse observed in online Level~1 ($\alpha = -0.6$: $10\%$ collapse; $\alpha = -0.7$: $45\%$ collapse under $\lambda=0.99$) is therefore a \emph{coupled RLS--control escape}: drifting $k_t$ shifts $b(k_t)$ underneath the 2D RLS estimator, pushing $\hat{b}_t$ near zero and flinging $|k_t| > 2.0$ into saturation. Once $|T'(k_{\mathrm{eq}})| > 1$ ($\alpha \le -0.8$), the deterministic basin empties and instability becomes structural.
+
+\subsection{Stronger Equal-Information Baselines}
+To test whether standard adaptive-control stabilization cures reflexivity without modeling $\partial b/\partial k$, we evaluated five equal-information Level-1 variants across 20 seeds (300 steps): vanilla 2D RLS ($\lambda=0.99$), fast-forgetting RLS ($\lambda=0.90$), damped LQR ($\gamma \in \{0.25, 0.10\}$), and trust-region gain clipping ($k_t \in [-1,1]$, $|\Delta k_t| \le 0.05$). As shown in Figure~\ref{fig:damping_phase}:
+\begin{itemize}
+    \item \textbf{Fast forgetting worsens reflexivity:} $\lambda = 0.90$ collapses $100\%$ of the time across all $\alpha \in [-0.6, -2.0]$ by amplifying estimator-control feedback.
+    \item \textbf{Damping cures subcritical escape but pays an optimality tax:} $\gamma = 0.10$ eliminates collapse up to $\alpha = -1.0$, yet incurs $84.63$ mean regret vs.\ Level~2's $29.62$ ($2.86\times$ higher) because it stabilizes at $k_{\mathrm{eq}} \neq k^*$.
+    \item \textbf{Every Level-1 variant breaks at $\alpha = -2.0$:} Even with $\gamma = 0.10 < \gamma_{\mathrm{crit}}(-2.0) = 0.332$, online RLS transients trigger $35\%$ collapse ($5.48\times 10^6$ mean regret), while trust-region clipping ($90\%$) and $\gamma = 0.25$ ($95\%$) fail nearly everywhere. Level~2 remains at $0\%$ collapse ($65.85$ mean regret).
+\end{itemize}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.95\linewidth]{v2/fig_v2_damping_phase.pdf}
+\caption{(a) Theoretical critical damping boundary $\gamma_{\mathrm{crit}}(\alpha)$ from Corollary~\ref{cor:damped}. (b) Empirical collapse rates across equal-information Level-1 baselines vs.\ Level~2 (20 seeds).}
+\label{fig:damping_phase}
+\end{figure}
+
+\subsection{Reflexivity vs.\ Exploration Ablation}
+To separate modeling $\partial b/\partial k$ from extra exploration, we ran a $3\times 2$ matched-exploration ablation across \texttt{L1\_Vanilla}, \texttt{L1\_Damp\_0.10}, and \texttt{L2\_Mirror}, toggling both early persistent excitation ($t < 40$) and surprise-triggered covariance resets ($|\mathrm{err}| > 1.5$) identically across all controllers (Table~\ref{tab:ablation} and Figure~\ref{fig:ablation}). Stripping all extra exploration from Level~2 leaves it at $0\%$ collapse across every regime ($67.07$ mean regret at $\alpha=-2.0$; $76.06$ under regime shift), whereas giving \texttt{L1\_Damp\_0.10} the exact same exploration budget still yields $30\%$ collapse ($11{,}763.88$ mean regret).
 
 \begin{table}[ht]
 \centering
-\caption{MirrorBound-05 phase-transition sweep (20 seeds, 300 steps, $\rho=0.9, b_0=-0.5$).}
-\label{tab:sweep}
-\begin{tabular}{rrrrrr}
+\caption{$3\times 2$ Matched-exploration ablation (20 seeds, mean cumulative regret and collapse rate).}
+\label{tab:ablation}
+\begin{tabular}{lrrr}
 \toprule
-$\alpha$ & $k_{\mathrm{eq}}$ & $|T'(k_{\mathrm{eq}})|$ & \textbf{L1 (LQR) Regret} & \textbf{L2 (Mirror) Regret} & \textbf{Ratio} \\
+\textbf{Variant} & $\alpha = -1.0$ & $\alpha = -2.0$ & \textbf{Regime Shift ($t=200$)} \\
 \midrule
-$0.0$  & $-0.3714$ & $0.000$ & $19.88$ & $19.27$ & $1.0\times$ \\
-$-0.2$ & $-0.3450$ & $0.102$ & $22.93$ & $19.30$ & $1.2\times$ \\
-$-0.4$ & $-0.3095$ & $0.324$ & $351{,}193.21$ & $20.66$ & $16{,}994.7\times$ \\
-$-0.6$ & $-0.2717$ & $0.680$ & $1{,}250{,}762.10$ & $21.37$ & $58{,}526.7\times$ \\
-$-0.8$ & $-0.2374$ & $1.149$ & $1{,}753{,}558.18$ & $22.19$ & $79{,}022.2\times$ \\
-$-1.0$ & $-0.2084$ & $1.701$ & $2{,}900{,}413.64$ & $23.82$ & $121{,}748.4\times$ \\
-$-1.5$ & $-0.1568$ & $3.286$ & $7{,}540{,}594.24$ & $25.74$ & $292{,}981.4\times$ \\
-$-2.0$ & $-0.1245$ & $5.020$ & $9{,}376{,}736.85$ & $29.75$ & $315{,}178.4\times$ \\
+\texttt{L1\_Vanilla} (No Extra Exp)    & $1{,}548{,}136.23$ ($80\%$) & $8{,}563{,}464.18$ ($100\%$) & $5{,}377{,}622.33$ ($100\%$) \\
+\texttt{L1\_Vanilla} (+ Matched Exp)   & $154{,}204.24$ ($45\%$)     & $969{,}071.26$ ($100\%$)     & $922{,}352.17$ ($100\%$) \\
+\texttt{L1\_Damp\_0.10} (No Extra Exp) & $84.63$ ($0\%$)             & $5{,}477{,}315.03$ ($35\%$)  & $4{,}240{,}500.98$ ($35\%$) \\
+\texttt{L1\_Damp\_0.10} (+ Matched Exp)& $70.10$ ($0\%$)             & $11{,}763.88$ ($30\%$)       & $11{,}643.02$ ($30\%$) \\
+\texttt{L2\_Mirror} (No Extra Exp)     & $\mathbf{29.77}$ ($0\%$)    & $\mathbf{67.07}$ ($0\%$)     & $\mathbf{76.06}$ ($0\%$) \\
+\texttt{L2\_Mirror} (+ Matched Exp)    & $\mathbf{29.62}$ ($0\%$)    & $\mathbf{65.85}$ ($0\%$)     & $\mathbf{75.77}$ ($0\%$) \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \begin{figure}[ht]
 \centering
-\includegraphics[width=0.82\linewidth]{fig2_phase_transition.pdf}
-\caption{Reflexive phase transition across $|\alpha| \in [0, 2.0]$ (MirrorBound-05). Level~1 collapses at $|\alpha| = 0.4$ via subcritical basin collapse before the linear fixed point bifurcates at $|\alpha| = 0.8$ ($|T'(k_{\mathrm{eq}})| > 1$), while Level~2 maintains flat regret.}
-\label{fig:phase}
+\includegraphics[width=0.90\linewidth]{v2/fig_v2_ablation.pdf}
+\caption{$3\times 2$ matched-exploration ablation on log mean regret. Level~2's stability and low regret persist with zero extra exploration, confirming that the separation is driven by policy-reflexive modeling rather than probing.}
+\label{fig:ablation}
 \end{figure}
 
 \section{Discussion and Limitations}
-MirrorBound establishes a clean functional separation for \emph{causally active self-modeling}, not phenomenal consciousness. Demonstrating that an agent must model its own policy-to-dynamics reflexivity ($\partial b / \partial k$) to avoid cobweb divergence provides a concrete, falsifiable baseline for higher-order control architectures. Extending this framework to multi-dimensional nonlinear systems and continuous-time neuromorphic substrates remains an open direction for future work.
+MirrorBound establishes a clean functional separation for \emph{causally active self-modeling}, not phenomenal consciousness. Demonstrating that an agent must model its own policy-to-dynamics reflexivity ($\partial b / \partial k$) to avoid both cobweb divergence and the performative optimality gap provides a concrete, falsifiable baseline for higher-order control architectures. Extending this framework to multi-dimensional coupled matrix systems ($\rho(T'(K_{\mathrm{eq}})) > 1$) and nonlinear neural controllers remains an open direction for future work.
 
 \end{document}
