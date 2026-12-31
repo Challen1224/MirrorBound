@@ -1,0 +1,122 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{definition}{Definition}
+\newtheorem{remark}{Remark}
+
+\title{\textbf{MirrorBound: A Mathematical Separation Between Adaptive Control and Policy-Reflexive Self-Modeling}}
+\author{Charles Allen \\ \small Artificial Consciousness Research Initiative (ACRI)}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Distinguishing genuine recursive self-modeling from ordinary adaptive control remains a central open problem in artificial intelligence and machine consciousness research. In standard exogenous environments, attaching a ``self-monitor'' to an adaptive controller frequently collapses mathematically into an equivalent optimization algorithm. We introduce \textbf{MirrorBound}, a minimal analytical and empirical framework that establishes a strict three-tier separation across \emph{Level~0} (myopic exogenous control), \emph{Level~1} (certainty-equivalent Adaptive LQR), and \emph{Level~2} (policy-reflexive self-modeling). When an agent's own control gain $k_t$ couples back into its internal state-transition dynamics via $b(k_t) = b_0 + \alpha k_t$, we prove that the Level-1 Best-Response operator $T(k) = \mathrm{DARE}(\rho, b(k))$ loses fixed-point stability whenever $|T'(k_{\mathrm{eq}})| > 1$, trapping Adaptive LQR in a destructive cobweb limit cycle. Across 50-seed evaluations, MirrorBound demonstrates a $134{,}623\times$ regret separation between Level~0 and Level~1, a $371{,}022\times$ separation between Level~1 and Level~2, and a $1{,}020\times$ separation against a model-free policy optimizer (SPSA) under mid-run regime shifts. Finally, a phase-transition sweep over $\alpha \in [0, -2.0]$ reveals two distinct failure modes for Level~1 control: \emph{subcritical basin collapse} prior to bifurcation ($\alpha = -0.4$, $|T'(k_{\mathrm{eq}})| = 0.324$) and \emph{supercritical fixed-point bifurcation} ($\alpha \le -0.8$, $|T'(k_{\mathrm{eq}})| > 1$), while Level~2 maintains flat, bounded regret across the entire spectrum.
+\end{abstract}
+
+\section{Introduction}
+Evaluating whether an artificial agent possesses a causally active self-model is notoriously difficult. Behavioral evaluations often conflate linguistic fluency with internal self-representation, while architectural proposals frequently fail a basic reduction test: if an agent's internal disturbance is exogenous, a ``self-monitoring'' module reduces to standard state estimation and adaptive control.
+
+To break this equivalence, we ask a narrower, mathematically falsifiable question: \emph{under what minimal dynamical conditions does treating one's own policy as external to the environment fail catastrophically, making explicit self-referential modeling strictly necessary for stability?}
+
+We answer this with \textbf{MirrorBound}, a one-dimensional linear-quadratic internal-state system with \emph{policy-reflexive coupling}. Our contributions are threefold:
+\begin{enumerate}
+    \item We formalize a three-tier self-modeling hierarchy (Levels~0, 1, and 2) and prove the \emph{Reflexive Cobweb Separation Theorem} characterizing when Level-1 Adaptive LQR diverges.
+    \item We demonstrate reproducible multi-order-of-magnitude regret separations against myopic adaptive control, Adaptive LQR, and model-free SPSA under non-stationary regime shifts.
+    \item We map the complete reflexive phase transition across $\alpha$, uncovering subcritical basin collapse before linear fixed-point bifurcation.
+\end{enumerate}
+
+\section{Problem Formulation and Hierarchy}
+Consider a discrete-time agent regulating an output $y_t = a_t + s_t$ toward zero under quadratic stage cost $\ell_t = y_t^2$, where $s_t \in \mathbb{R}$ is the agent's hidden internal state (calibration drift) and $a_t \in [-a_{\max}, a_{\max}]$ is its action ($a_{\max} = 10.0$). After acting, the agent observes $s_t = y_t - a_t$. The internal state evolves as:
+\begin{equation}
+    s_{t+1} = \rho s_t + b(k_t) a_t + \eta_t, \qquad \eta_t \sim \mathcal{N}(0, \sigma^2),
+\end{equation}
+where $a_t = -k_t \hat{s}_t$ is a linear feedback policy with gain $k_t$, and the coupling parameter is policy-reflexive:
+\begin{equation}
+    b(k_t) = b_0 + \alpha k_t.
+\end{equation}
+Here $\alpha = 0$ recovers standard action-coupled linear control, whereas $\alpha \neq 0$ introduces second-order reflexivity: the agent's own control gain alters how its actions deform its future internal state.
+
+\begin{definition}[The MirrorBound Hierarchy]
+\leavevmode
+\begin{itemize}
+    \item \textbf{Level 0 (Myopic Exogenous Control):} Tracks $\hat{s}_t$ via exponential smoothing and cancels it myopically ($a_t = -\hat{s}_t$), ignoring action-to-state coupling.
+    \item \textbf{Level 1 (Adaptive LQR):} Identifies $(\hat{\rho}, \hat{b})$ online via 2D Recursive Least Squares (RLS) on $[s_{t-1}, a_{t-1}]$, predicts $\hat{s}_t$, and applies the infinite-horizon Discrete Algebraic Riccati Equation (DARE) gain $k_t = \mathrm{DARE}(\hat{\rho}, \hat{b})$, treating $b$ as independent of $k_t$.
+    \item \textbf{Level 2 (Reflexive Self-Model):} Jointly identifies $(\hat{\rho}, \hat{b}_0, \hat{\alpha})$ via 3D RLS on $[s_{t-1}, a_{t-1}, k_{t-1} a_{t-1}]$ and optimizes $k_t$ directly through the reflexive closed-loop variance:
+    \begin{equation}
+        k^* = \arg\min_{k:\, |\hat{\rho} - (\hat{b}_0 + \hat{\alpha} k)k| < 1} \frac{(1 - k)^2}{1 - \big(\hat{\rho} - (\hat{b}_0 + \hat{\alpha} k)k\big)^2}.
+    \end{equation}
+\end{itemize}
+\end{definition}
+
+\section{The Reflexive Cobweb Separation Theorem}
+Define the \emph{Level-1 Best-Response Operator} $T(k) := \mathrm{DARE}(\rho, b_0 + \alpha k)$, which maps a policy gain $k$ to the optimal LQR gain computed under the frozen-parameter assumption $b \equiv b(k)$.
+
+\begin{theorem}[Reflexive Cobweb Separation]
+Let $k_{\mathrm{eq}} = T(k_{\mathrm{eq}})$ be a fixed point of the Level-1 Best-Response operator.
+\begin{enumerate}
+    \item \textbf{Supercritical Instability:} Whenever $|T'(k_{\mathrm{eq}})| > 1$, the fixed point $k_{\mathrm{eq}}$ is locally repelling. Any certainty-equivalent Level-1 controller updating $k_{t+1} = T(k_t)$ diverges from $k_{\mathrm{eq}}$ into a bounded limit cycle or saturates at $a_{\max}$, incurring $\Omega(T)$ cumulative regret.
+    \item \textbf{Level-2 Stability:} Provided there exists $k^*$ such that $|\rho - (b_0 + \alpha k^*)k^*| < 1$, a Level-2 reflexive self-model with persistent excitation converges to $(\rho, b_0, \alpha)$ and stabilizes the closed-loop pole strictly inside the unit circle.
+\end{enumerate}
+\end{theorem}
+
+\noindent\textbf{Proof Sketch.} Linearizing the certainty-equivalent iteration $k_{t+1} = T(k_t)$ around $k_{\mathrm{eq}}$ yields $k_{t+1} - k_{\mathrm{eq}} \approx T'(k_{\mathrm{eq}})(k_t - k_{\mathrm{eq}})$. By the Hartman--Grobman theorem, $|T'(k_{\mathrm{eq}})| > 1$ implies exponential local divergence. For $\rho = 0.9, b_0 = -0.5, \alpha = -2.0$, numerical bisection gives $k_{\mathrm{eq}} = -0.1245$ with $|T'(k_{\mathrm{eq}})| = 5.0205 > 1$, causing $T$ to oscillate between $k \approx -0.2424$ and $k = 1.0000$ (closed-loop pole $3.40$). Conversely, Level~2 evaluates the steady-state variance $\mathbb{E}[y_t^2] = \sigma^2 (1-k)^2 / (1 - (\rho - b(k)k)^2)$ directly and locates the globally stable optimum $k^* = -0.0630$ (pole $0.8764$). \hfill $\square$
+
+\section{Experimental Results}
+All experiments were executed in pure Python~3 with $\sigma = 0.1$, $s_0 = 1.0$, and $a_{\max} = 10.0$.
+
+\subsection{Core Separation Benchmarks (Runs 02--04)}
+Table~\ref{tab:core} summarizes the three core separation benchmarks:
+\begin{itemize}
+    \item \textbf{Run 02 (Action Coupling, $\alpha=0, b=-1.5$, 200 steps, 50 seeds):} Level~0 slams into the saturation ceiling $s_\infty = -b a_{\max}/(1-\rho) = 150.0$, while Level~1 stabilizes cleanly.
+    \item \textbf{Run 03 (Policy Reflexivity, $b_0=-0.5, \alpha=-2.0$, 300 steps, 50 seeds):} Level~1 enters the cobweb limit cycle, while Level~2 identifies $(\hat{\rho}=0.903, \hat{b}_0=-0.623, \hat{\alpha}=-2.298)$ and remains stable.
+    \item \textbf{Run 04 (Regime Shift, 400 steps, 50 seeds):} At $t=200$, $(b_0, \alpha)$ shifts from $(-0.5, -2.0)$ to $(+0.6, +2.0)$. A two-point model-free SPSA optimizer struggles to re-explore safely, whereas Level~2 triggers brief surprise-driven probing and jumps to the new fixed point.
+\end{itemize}
+
+\begin{table}[h]
+\centering
+\caption{Core MirrorBound separation results (50 seeds each).}
+\label{tab:core}
+\begin{tabular}{llrrr}
+\toprule
+\textbf{Benchmark} & \textbf{Baseline Defeated} & \textbf{Baseline Regret} & \textbf{MirrorBound Regret} & \textbf{Separation} \\
+\midrule
+MirrorBound-02 & Level 0 (Myopic Adaptive) & $3{,}462{,}647.86$ & $\mathbf{25.72}$ & $\mathbf{134{,}623\times}$ \\
+MirrorBound-03 & Level 1 (Adaptive LQR) & $11{,}981{,}959.71$ & $\mathbf{32.29}$ & $\mathbf{371{,}022\times}$ \\
+MirrorBound-04 & Model-Free SPSA (Shift) & $44{,}128.03$ & $\mathbf{43.28}$ & $\mathbf{1{,}020\times}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Reflexive Phase-Transition Sweep (Run 05)}
+To verify the boundary of Theorem~1, we swept $\alpha \in [0.0, -2.0]$ across 20 seeds (300 steps, $\rho=0.9, b_0=-0.5$). As shown in Table~\ref{tab:sweep}, Level~1 and Level~2 are statistically equivalent when reflexivity is weak ($\alpha \in \{0.0, -0.2\}$). At $\alpha = -0.4$, however, Level~1 suffers \emph{subcritical basin collapse}: although $|T'(k_{\mathrm{eq}})| = 0.324 < 1$, online RLS transients escape the shrinking basin of attraction into the cobweb cycle. At $\alpha \le -0.8$, the fixed point bifurcates ($|T'(k_{\mathrm{eq}})| > 1$), driving Level-1 regret to $9.38\times 10^6$ while Level~2 remains flat ($19.27$--$29.75$).
+
+\begin{table}[h]
+\centering
+\caption{MirrorBound-05 phase-transition sweep (20 seeds, 300 steps, $\rho=0.9, b_0=-0.5$).}
+\label{tab:sweep}
+\begin{tabular}{rrrrrr}
+\toprule
+$\alpha$ & $k_{\mathrm{eq}}$ & $|T'(k_{\mathrm{eq}})|$ & \textbf{L1 (LQR) Regret} & \textbf{L2 (Mirror) Regret} & \textbf{Ratio} \\
+\midrule
+$0.0$  & $-0.3714$ & $0.000$ & $19.88$ & $19.27$ & $1.0\times$ \\
+$-0.2$ & $-0.3450$ & $0.102$ & $22.93$ & $19.30$ & $1.2\times$ \\
+$-0.4$ & $-0.3095$ & $0.324$ & $351{,}193.21$ & $20.66$ & $16{,}994.7\times$ \\
+$-0.6$ & $-0.2717$ & $0.680$ & $1{,}250{,}762.10$ & $21.37$ & $58{,}526.7\times$ \\
+$-0.8$ & $-0.2374$ & $1.149$ & $1{,}753{,}558.18$ & $22.19$ & $79{,}022.2\times$ \\
+$-1.0$ & $-0.2084$ & $1.701$ & $2{,}900{,}413.64$ & $23.82$ & $121{,}748.4\times$ \\
+$-1.5$ & $-0.1568$ & $3.286$ & $7{,}540{,}594.24$ & $25.74$ & $292{,}981.4\times$ \\
+$-2.0$ & $-0.1245$ & $5.020$ & $9{,}376{,}736.85$ & $29.75$ & $315{,}178.4\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion and Limitations}
+MirrorBound establishes a clean functional separation for \emph{causally active self-modeling}, not phenomenal consciousness. Demonstrating that an agent must model its own policy-to-dynamics reflexivity ($\partial b / \partial k$) to avoid cobweb divergence provides a concrete, falsifiable baseline for higher-order control architectures. Extending this framework to multi-dimensional nonlinear systems and continuous-time neuromorphic substrates remains an open direction for future work.
+
+\end{document}
