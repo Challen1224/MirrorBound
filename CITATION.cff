@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+title: "MirrorBound: A Mathematical Separation Between Adaptive Control and Policy-Reflexive Self-Modeling"
+message: "If you use this benchmark or code, please cite it as below."
+type: software
+authors:
+  - family-names: "Allen"
+    given-names: "Charles"
+    affiliation: "Artificial Consciousness Research Initiative (ACRI)"
+version: "1.0.0"
+date-released: "2026-12-31"
+keywords:
+  - adaptive-control
+  - lqr
+  - self-modeling
+  - reflexive-dynamics
+  - performative-control
