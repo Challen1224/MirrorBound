@@ -2,6 +2,7 @@
 \usepackage[margin=1in]{geometry}
 \usepackage{amsmath,amssymb,amsthm}
 \usepackage{booktabs}
+\usepackage{graphicx}
 \usepackage{hyperref}
 
 \newtheorem{theorem}{Theorem}
@@ -65,7 +66,14 @@ Let $k_{\mathrm{eq}} = T(k_{\mathrm{eq}})$ be a fixed point of the Level-1 Best-
 \end{enumerate}
 \end{theorem}
 
-\noindent\textbf{Proof Sketch.} Linearizing the certainty-equivalent iteration $k_{t+1} = T(k_t)$ around $k_{\mathrm{eq}}$ yields $k_{t+1} - k_{\mathrm{eq}} \approx T'(k_{\mathrm{eq}})(k_t - k_{\mathrm{eq}})$. By the Hartman--Grobman theorem, $|T'(k_{\mathrm{eq}})| > 1$ implies exponential local divergence. For $\rho = 0.9, b_0 = -0.5, \alpha = -2.0$, numerical bisection gives $k_{\mathrm{eq}} = -0.1245$ with $|T'(k_{\mathrm{eq}})| = 5.0205 > 1$, causing $T$ to oscillate between $k \approx -0.2424$ and $k = 1.0000$ (closed-loop pole $3.40$). Conversely, Level~2 evaluates the steady-state variance $\mathbb{E}[y_t^2] = \sigma^2 (1-k)^2 / (1 - (\rho - b(k)k)^2)$ directly and locates the globally stable optimum $k^* = -0.0630$ (pole $0.8764$). \hfill $\square$
+\noindent\textbf{Proof Sketch.} Linearizing the certainty-equivalent iteration $k_{t+1} = T(k_t)$ around $k_{\mathrm{eq}}$ yields $k_{t+1} - k_{\mathrm{eq}} \approx T'(k_{\mathrm{eq}})(k_t - k_{\mathrm{eq}})$. By the Hartman--Grobman theorem, $|T'(k_{\mathrm{eq}})| > 1$ implies exponential local divergence. For $\rho = 0.9, b_0 = -0.5, \alpha = -2.0$, numerical bisection gives $k_{\mathrm{eq}} = -0.1245$ with $|T'(k_{\mathrm{eq}})| = 5.0205 > 1$, causing $T$ to oscillate between $k \approx -0.2424$ and $k = 1.0000$ (closed-loop pole $3.40$), as illustrated in Figure~\ref{fig:cobweb}. Conversely, Level~2 evaluates the steady-state variance $\mathbb{E}[y_t^2] = \sigma^2 (1-k)^2 / (1 - (\rho - b(k)k)^2)$ directly and locates the globally stable optimum $k^* = -0.0630$ (pole $0.8764$). \hfill $\square$
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.82\linewidth]{fig1_cobweb.pdf}
+\caption{Level-1 Best-Response operator $T(k)$ for $\rho = 0.9, b_0 = -0.5, \alpha = -2.0$. Because $|T'(k_{\mathrm{eq}})| = 5.02 > 1$, certainty-equivalent Adaptive LQR is repelled from $k_{\mathrm{eq}} = -0.1245$ into a destructive cobweb limit cycle, whereas Level~2 directly targets the stable reflexive optimum $k^* = -0.0630$.}
+\label{fig:cobweb}
+\end{figure}
 
 \section{Experimental Results}
 All experiments were executed in pure Python~3 with $\sigma = 0.1$, $s_0 = 1.0$, and $a_{\max} = 10.0$.
@@ -75,10 +83,10 @@ Table~\ref{tab:core} summarizes the three core separation benchmarks:
 \begin{itemize}
     \item \textbf{Run 02 (Action Coupling, $\alpha=0, b=-1.5$, 200 steps, 50 seeds):} Level~0 slams into the saturation ceiling $s_\infty = -b a_{\max}/(1-\rho) = 150.0$, while Level~1 stabilizes cleanly.
     \item \textbf{Run 03 (Policy Reflexivity, $b_0=-0.5, \alpha=-2.0$, 300 steps, 50 seeds):} Level~1 enters the cobweb limit cycle, while Level~2 identifies $(\hat{\rho}=0.903, \hat{b}_0=-0.623, \hat{\alpha}=-2.298)$ and remains stable.
-    \item \textbf{Run 04 (Regime Shift, 400 steps, 50 seeds):} At $t=200$, $(b_0, \alpha)$ shifts from $(-0.5, -2.0)$ to $(+0.6, +2.0)$. A two-point model-free SPSA optimizer struggles to re-explore safely, whereas Level~2 triggers brief surprise-driven probing and jumps to the new fixed point.
+    \item \textbf{Run 04 (Regime Shift, 400 steps, 50 seeds):} At $t=200$, $(b_0, \alpha)$ shifts from $(-0.5, -2.0)$ to $(+0.6, +2.0)$. As shown in Figure~\ref{fig:regime}, a two-point model-free SPSA optimizer struggles to re-explore safely, whereas Level~2 triggers brief surprise-driven probing and jumps to the new fixed point.
 \end{itemize}
 
-\begin{table}[h]
+\begin{table}[ht]
 \centering
 \caption{Core MirrorBound separation results (50 seeds each).}
 \label{tab:core}
@@ -93,10 +101,17 @@ MirrorBound-04 & Model-Free SPSA (Shift) & $44{,}128.03$ & $\mathbf{43.28}$ & $\
 \end{tabular}
 \end{table}
 
-\subsection{Reflexive Phase-Transition Sweep (Run 05)}
-To verify the boundary of Theorem~1, we swept $\alpha \in [0.0, -2.0]$ across 20 seeds (300 steps, $\rho=0.9, b_0=-0.5$). As shown in Table~\ref{tab:sweep}, Level~1 and Level~2 are statistically equivalent when reflexivity is weak ($\alpha \in \{0.0, -0.2\}$). At $\alpha = -0.4$, however, Level~1 suffers \emph{subcritical basin collapse}: although $|T'(k_{\mathrm{eq}})| = 0.324 < 1$, online RLS transients escape the shrinking basin of attraction into the cobweb cycle. At $\alpha \le -0.8$, the fixed point bifurcates ($|T'(k_{\mathrm{eq}})| > 1$), driving Level-1 regret to $9.38\times 10^6$ while Level~2 remains flat ($19.27$--$29.75$).
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.82\linewidth]{fig3_regime_shift.pdf}
+\caption{Mean cumulative regret across a mid-run reflexive regime shift at $t = 200$ (MirrorBound-04). Model-free SPSA accumulates orders of magnitude more regret while re-exploring, whereas Level~2 detects prediction surprise, probes briefly, and locks onto the new reflexive optimum.}
+\label{fig:regime}
+\end{figure}
 
-\begin{table}[h]
+\subsection{Reflexive Phase-Transition Sweep (Run 05)}
+To verify the boundary of Theorem~1, we swept $\alpha \in [0.0, -2.0]$ across 20 seeds (300 steps, $\rho=0.9, b_0=-0.5$). As shown in Table~\ref{tab:sweep} and Figure~\ref{fig:phase}, Level~1 and Level~2 are statistically equivalent when reflexivity is weak ($\alpha \in \{0.0, -0.2\}$). At $\alpha = -0.4$, however, Level~1 suffers \emph{subcritical basin collapse}: although $|T'(k_{\mathrm{eq}})| = 0.324 < 1$, online RLS transients escape the shrinking basin of attraction into the cobweb cycle. At $\alpha \le -0.8$, the fixed point bifurcates ($|T'(k_{\mathrm{eq}})| > 1$), driving Level-1 regret to $9.38\times 10^6$ while Level~2 remains flat ($19.27$--$29.75$).
+
+\begin{table}[ht]
 \centering
 \caption{MirrorBound-05 phase-transition sweep (20 seeds, 300 steps, $\rho=0.9, b_0=-0.5$).}
 \label{tab:sweep}
@@ -115,6 +130,13 @@ $-2.0$ & $-0.1245$ & $5.020$ & $9{,}376{,}736.85$ & $29.75$ & $315{,}178.4\times
 \bottomrule
 \end{tabular}
 \end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.82\linewidth]{fig2_phase_transition.pdf}
+\caption{Reflexive phase transition across $|\alpha| \in [0, 2.0]$ (MirrorBound-05). Level~1 collapses at $|\alpha| = 0.4$ via subcritical basin collapse before the linear fixed point bifurcates at $|\alpha| = 0.8$ ($|T'(k_{\mathrm{eq}})| > 1$), while Level~2 maintains flat regret.}
+\label{fig:phase}
+\end{figure}
 
 \section{Discussion and Limitations}
 MirrorBound establishes a clean functional separation for \emph{causally active self-modeling}, not phenomenal consciousness. Demonstrating that an agent must model its own policy-to-dynamics reflexivity ($\partial b / \partial k$) to avoid cobweb divergence provides a concrete, falsifiable baseline for higher-order control architectures. Extending this framework to multi-dimensional nonlinear systems and continuous-time neuromorphic substrates remains an open direction for future work.
