@@ -36,3 +36,6 @@ To regenerate the publication figures (`fig1_cobweb`, `fig2_phase_transition`, `
 
 ## Paper
 The LaTeX source is in `mirrorbound.tex`. Upload `mirrorbound.tex` alongside the three `.pdf` figures to Overleaf (or compile locally with `pdflatex mirrorbound.tex`) to build the full preprint.
+
+## Information of v1
+v1 erratum: A zero-action policy achieves lower regret than MirrorBound in benchmarks 02–04, and the 02 result labeled MirrorBound is the Level 1 agent. v1 does not establish that reflexive self-modeling is necessary. A revised benchmark is in progress.
