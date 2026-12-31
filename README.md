@@ -1,5 +1,7 @@
 # MirrorBound
 
+[![DOI](https://zenodo.org/badge/github/1519160701.svg)](https://doi.org/10.5281/zenodo.25826834)
+
 **A Mathematical Separation Between Adaptive Control and Policy-Reflexive Self-Modeling**
 
 MirrorBound is a minimal, zero-dependency Python benchmark and analytical framework that establishes a strict three-tier separation across:
